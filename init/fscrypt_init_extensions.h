@@ -27,3 +27,9 @@ enum class FscryptAction {
 
 bool FscryptSetDirectoryPolicy(const std::string& ref_basename, FscryptAction action,
                                const std::string& dir);
+
+// Kernels without FS_IOC_ADD_ENCRYPTION_KEY (such as 4.9) look fscrypt keys up
+// in the opening process's keyrings, so vold puts them in an "fscrypt" keyring
+// in a session keyring shared by every process init starts.
+void FscryptJoinSessionKeyring();
+bool FscryptInstallKeyring();

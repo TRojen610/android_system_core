@@ -19,8 +19,10 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fts.h>
+#include <linux/keyctl.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 #include <string>
@@ -39,6 +41,29 @@
 #define TAG "fscrypt"
 
 using namespace android::fscrypt;
+
+// Set up a session keyring that all processes will have access to. It will
+// hold the FBE encryption keys. No process should override its session keyring.
+void FscryptJoinSessionKeyring() {
+    syscall(__NR_keyctl, KEYCTL_GET_KEYRING_ID, KEY_SPEC_SESSION_KEYRING, 1);
+}
+
+bool FscryptInstallKeyring() {
+    if (syscall(__NR_keyctl, KEYCTL_SEARCH, KEY_SPEC_SESSION_KEYRING, "keyring", "fscrypt", 0) !=
+        -1) {
+        LOG(INFO) << "Keyring is already created";
+        return true;
+    }
+    long device_keyring =
+            syscall(__NR_add_key, "keyring", "fscrypt", nullptr, 0, KEY_SPEC_SESSION_KEYRING);
+
+    if (device_keyring == -1) {
+        PLOG(ERROR) << "Failed to create keyring";
+        return false;
+    }
+    LOG(INFO) << "Keyring created with id " << device_keyring << " in process " << getpid();
+    return true;
+}
 
 // TODO(b/139378601): use a single central implementation of this.
 static void delete_dir_contents(const std::string& dir) {

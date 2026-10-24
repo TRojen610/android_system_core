@@ -72,6 +72,7 @@
 #include "epoll.h"
 #include "first_stage_init.h"
 #include "first_stage_mount.h"
+#include "fscrypt_init_extensions.h"
 #include "import_parser.h"
 #include "keychords.h"
 #include "lmkd_service.h"
@@ -1105,6 +1106,8 @@ int SecondStageMain(int argc, char** argv) {
         LOG(ERROR) << "Unable to write " << DEFAULT_OOM_SCORE_ADJUST
                    << " to /proc/1/oom_score_adj: " << result.error();
     }
+
+    FscryptJoinSessionKeyring();
 
     // Indicate that booting is in progress to background fw loaders, etc.
     close(open("/dev/.booting", O_WRONLY | O_CREAT | O_CLOEXEC, 0000));
